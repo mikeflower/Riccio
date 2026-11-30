@@ -354,7 +354,7 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
           <h2 id="introTitle">Riccio Attraversa</h2>
           <p>Porta cinque ricci nelle tane sotto la siepe. Prima la strada provinciale, poi il torrente, dove si salta solo su tronchi e barchette di carta.</p>
           <ul class="rules">
-            <li><b>Strada:</b>schiva auto, camion, motorini e trattori.</li>
+            <li><b>Strada:</b>schiva auto, camion, motorini e trattori. La prima corsia è una ciclabile, con monopattini e bici.</li>
             <li><b>Torrente:</b>le barchette che tremano stanno per affondare.</li>
             <li><b>Siepe:</b>entra solo dalle tane libere, il cespuglio punge.</li>
             <li><b>Mele:</b>sui tronchi valgono 100 punti.</li>
@@ -421,10 +421,11 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
     { row: 4,  kind: 'log',     len: 3, speed: -1.0, count: 3 },
     { row: 5,  kind: 'boat',    len: 3, speed:  1.3, count: 3, sink: true },
     { row: 7,  kind: 'truck',   len: 2, speed: -1.2, count: 2 },
-    { row: 8,  kind: 'scooter', len: 1, speed:  2.8, count: 2 },
+    { row: 8,  kind: 'scooter', len: 1, speed:  2.8, count: 2, inset: 0.16 },
     { row: 9,  kind: 'car',     len: 1, speed: -1.7, count: 3 },
     { row: 10, kind: 'tractor', len: 1, speed:  0.8, count: 3 },
-    { row: 11, kind: 'car',     len: 1, speed: -1.1, count: 3 },
+    // Row 11 is a cycle lane: e-scooters and bicycles only.
+    { row: 11, kind: 'bike',    len: 1, speed: -1.5, count: 3, inset: 0.18 },
   ];
   const CAR_COLORS = ['#e4572e', '#f2c14e', '#79a9c9', '#e9e1cf', '#d9822b'];
 
@@ -479,6 +480,7 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
           p: i * S / L.count + (L.row * 1.7) % 2,
           color: CAR_COLORS[(i * 2 + L.row) % CAR_COLORS.length],
           sinks: !!L.sink && i % 2 === 0,
+          sub: L.kind === 'bike' ? (i % 3 === 1 ? 'bici' : 'monopattino') : null,
           phase: i * 1.9 + L.row,
         });
       }
@@ -520,7 +522,8 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
     const a = x + 0.22, b = x + 0.78;
     for (const it of lane.items) {
       const ix = itemX(lane, it);
-      if (b > ix + 0.06 && a < ix + lane.len - 0.06) return true;
+      const ins = lane.inset || 0.06;
+      if (b > ix + ins && a < ix + lane.len - ins) return true;
     }
     return false;
   }
@@ -813,6 +816,26 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
     }
   }
 
+  function bikeSymbol(g, cx, cy) {
+    g.save();
+    g.strokeStyle = 'rgba(240,232,214,0.55)';
+    g.lineWidth = 1.8; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.arc(cx - 7, cy + 3, 5, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(cx + 7, cy + 3, 5, 0, Math.PI * 2); g.stroke();
+    g.beginPath();
+    g.moveTo(cx - 7, cy + 3); g.lineTo(cx, cy + 3); g.lineTo(cx - 2, cy - 4); g.closePath();
+    g.moveTo(cx - 2, cy - 4); g.lineTo(cx + 4, cy - 4); g.lineTo(cx, cy + 3);
+    g.moveTo(cx + 4, cy - 4); g.lineTo(cx + 7, cy + 3);
+    g.moveTo(cx + 4, cy - 4); g.lineTo(cx + 5, cy - 7); g.lineTo(cx + 8, cy - 7);
+    g.moveTo(cx - 4, cy - 6); g.lineTo(cx, cy - 6);
+    g.stroke();
+    g.fillStyle = 'rgba(240,232,214,0.45)';
+    const ax = cx - 30;
+    g.fillRect(ax + 6, cy - 1, 10, 3);
+    g.beginPath(); g.moveTo(ax, cy + 0.5); g.lineTo(ax + 7, cy - 4.5); g.lineTo(ax + 7, cy + 5.5); g.closePath(); g.fill();
+    g.restore();
+  }
+
   function drawStatic(g) {
     const rnd = mulberry32(47);
     // Hedge (row 0)
@@ -852,8 +875,9 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
     g.fillStyle = '#5b8a4a'; g.fillRect(0, 6 * T, W, T);
     g.fillStyle = '#4a6f3a'; g.fillRect(0, 6 * T, W, 3);
     tufts(g, rnd, 6 * T, 34);
-    // Road (rows 7–11)
-    g.fillStyle = '#353a47'; g.fillRect(0, 7 * T, W, 5 * T);
+    // Road (rows 7–10) and the red cycle lane (row 11)
+    g.fillStyle = '#353a47'; g.fillRect(0, 7 * T, W, 4 * T);
+    g.fillStyle = '#7a3a31'; g.fillRect(0, 11 * T, W, T);
     for (let i = 0; i < 500; i++) {
       g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)';
       g.fillRect(rnd() * W, 7 * T + rnd() * 5 * T, 1.5, 1.5);
@@ -862,10 +886,17 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
     g.fillStyle = 'rgba(232,224,204,0.85)';
     g.fillRect(0, 7 * T + 6, W, 2); g.fillRect(0, 12 * T - 8, W, 2);
     g.fillStyle = 'rgba(232,224,204,0.5)';
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k <= 3; k++) {
       const y = (7 + k) * T - 1;
       for (let x = (k * 9) % 30; x < W; x += 30) g.fillRect(x, y, 16, 2);
     }
+    // Kerb between road and cycle lane, with yellow reflectors and a solid white line
+    g.fillStyle = '#6c7180'; g.fillRect(0, 11 * T - 2, W, 5);
+    g.fillStyle = '#f2c14e';
+    for (let x = 8; x < W; x += 24) g.fillRect(x, 11 * T - 1, 4, 3);
+    g.fillStyle = 'rgba(232,224,204,0.85)'; g.fillRect(0, 11 * T + 5, W, 2);
+    // Painted bicycle symbols, each with an arrow in the direction of travel (leftwards)
+    for (const bx of [1.7, 5.6, 9.5]) bikeSymbol(g, bx * T, 11.5 * T);
     // Start verge (row 12)
     g.fillStyle = '#5b8a4a'; g.fillRect(0, 12 * T, W, T);
     tufts(g, rnd, 12 * T, 34);
@@ -1013,6 +1044,53 @@ button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
       if (blink > 0.5) {
         ctx.fillStyle = 'rgba(242,165,65,0.18)';
         ctx.beginPath(); ctx.arc(-L * 0.23, 0, 14, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (kind === 'bike') {
+      // Top-down rider on the cycle lane: a bicycle or an e-scooter (monopattino).
+      const shirt = it.color;
+      if (it.sub === 'bici') {
+        const L = T * 0.72;
+        headlight(L / 2, 5, T * 0.9);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ell(ctx, 2, 5, L * 0.5, 6); ctx.fill();
+        ctx.fillStyle = '#15171c';
+        rr(ctx, L * 0.18, -2, L * 0.32, 4, 2); ctx.fill();
+        rr(ctx, -L * 0.5, -2, L * 0.32, 4, 2); ctx.fill();
+        ctx.strokeStyle = '#d9d3c3'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-L * 0.34, 0); ctx.lineTo(L * 0.3, 0); ctx.stroke();
+        ctx.strokeStyle = '#2a2f3c';
+        ctx.beginPath(); ctx.moveTo(L * 0.27, -T * 0.17); ctx.lineTo(L * 0.27, T * 0.17); ctx.stroke();
+        const ped = reduceMotion ? 0 : Math.sin(worldT * 12 + it.phase);
+        ctx.fillStyle = '#2b3242';
+        ell(ctx, L * 0.04 + ped * 3, -T * 0.09, 4, 3); ctx.fill();
+        ell(ctx, L * 0.04 - ped * 3, T * 0.09, 4, 3); ctx.fill();
+        ctx.strokeStyle = shirt; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-L * 0.04, -T * 0.12); ctx.lineTo(L * 0.25, -T * 0.15);
+        ctx.moveTo(-L * 0.04, T * 0.12); ctx.lineTo(L * 0.25, T * 0.15);
+        ctx.stroke();
+        ctx.fillStyle = shirt; ell(ctx, -L * 0.08, 0, T * 0.12, T * 0.17); ctx.fill();
+        ctx.fillStyle = '#f3ead8'; ctx.beginPath(); ctx.arc(L * 0.04, 0, T * 0.09, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8553d'; ctx.fillRect(L * 0.0, -1.2, T * 0.1, 2.4);
+        ctx.fillStyle = '#eaf6ff'; ctx.beginPath(); ctx.arc(L * 0.47, 0, 2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const L = T * 0.6;
+        headlight(L / 2, 4, T * 0.8);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ell(ctx, 2, 5, L * 0.5, 6); ctx.fill();
+        ctx.fillStyle = '#15171c';
+        rr(ctx, -L * 0.54, -2.5, 7, 5, 2); ctx.fill();
+        rr(ctx, L * 0.34, -2.5, 7, 5, 2); ctx.fill();
+        ctx.fillStyle = '#3a4152'; rr(ctx, -L * 0.46, -T * 0.065, L * 0.82, T * 0.13, 3); ctx.fill();
+        ctx.fillStyle = '#5b6375'; rr(ctx, -L * 0.36, -T * 0.035, L * 0.55, T * 0.07, 2); ctx.fill();
+        ctx.strokeStyle = '#1d2233'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(L * 0.36, -T * 0.18); ctx.lineTo(L * 0.36, T * 0.18); ctx.stroke();
+        ctx.strokeStyle = shirt; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -T * 0.13); ctx.lineTo(L * 0.33, -T * 0.16);
+        ctx.moveTo(0, T * 0.13); ctx.lineTo(L * 0.33, T * 0.16);
+        ctx.stroke();
+        ctx.fillStyle = shirt; ell(ctx, -L * 0.04, 0, T * 0.1, T * 0.17); ctx.fill();
+        ctx.fillStyle = '#2b3242'; ctx.beginPath(); ctx.arc(L * 0.03, 0, T * 0.085, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#7fd1ff'; ctx.beginPath(); ctx.arc(L * 0.46, 0, 2.2, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();

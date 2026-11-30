@@ -5,6 +5,7 @@ Un piccolo gioco arcade che si apre nel browser. Porta cinque ricci a casa, nell
 ## Come si gioca
 
 - **Strada:** schiva auto, camion, motorini e trattori che passano nei due sensi.
+- **Pista ciclabile:** la prima corsia, quella rossa, è riservata ai ciclisti. Lì sfrecciano monopattini e biciclette.
 - **Prato:** a metà strada c'è l'erba, dove sei al sicuro e puoi fermarti.
 - **Torrente:** salta su tronchi e barchette di carta. Le barchette che tremano stanno per affondare.
 - **Siepe:** entra solo nelle tane libere, il cespuglio punge.
